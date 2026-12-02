@@ -362,249 +362,6 @@ REVOKE ALL ON FUNCTION private.is_tenant() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION private.is_agent() TO authenticated;
 GRANT EXECUTE ON FUNCTION private.is_tenant() TO authenticated;
 
-CREATE OR REPLACE FUNCTION public.get_my_profile()
-RETURNS TABLE (
-    id UUID,
-    name TEXT,
-    role public.user_role,
-    property_address TEXT
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-    SELECT app_user.id, app_user.name, app_user.role, app_user.property_address
-    FROM public."user" AS app_user
-    WHERE app_user.id = (SELECT auth.uid());
-$$;
-
-CREATE OR REPLACE FUNCTION public.get_tenant_issue_dashboard()
-RETURNS TABLE (
-    id UUID,
-    issue_title TEXT,
-    issue_category public.issue_category,
-    status public.issue_status,
-    priority public.issue_priority,
-    date_logged TIMESTAMPTZ,
-    date_resolved TIMESTAMPTZ
-)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-    IF NOT private.is_tenant() THEN
-        RAISE EXCEPTION 'Only tenants can view this dashboard'
-            USING ERRCODE = '42501';
-    END IF;
-
-    RETURN QUERY
-    SELECT issue.id, issue.issue_title, issue.issue_category, issue.status,
-           issue.priority, issue.date_logged, issue.date_resolved
-    FROM public.issues AS issue
-    WHERE issue.tenant_id = (SELECT auth.uid())
-    ORDER BY issue.date_logged DESC;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.get_agent_issue_dashboard()
-RETURNS TABLE (
-    id UUID,
-    tenant_name TEXT,
-    property_address TEXT,
-    issue_title TEXT,
-    issue_category public.issue_category,
-    status public.issue_status,
-    priority public.issue_priority,
-    date_logged TIMESTAMPTZ
-)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-    IF NOT private.is_agent() THEN
-        RAISE EXCEPTION 'Only agents can view this dashboard'
-            USING ERRCODE = '42501';
-    END IF;
-
-    RETURN QUERY
-    SELECT issue.id, tenant.name, tenant.property_address, issue.issue_title,
-           issue.issue_category, issue.status, issue.priority, issue.date_logged
-    FROM public.issues AS issue
-    INNER JOIN public."user" AS tenant
-        ON tenant.id = issue.tenant_id
-    WHERE issue.agent_id IS NULL
-       OR issue.agent_id = (SELECT auth.uid())
-    ORDER BY issue.date_logged DESC;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.get_issue_details(p_issue_id UUID)
-RETURNS TABLE (
-    id UUID,
-    issue_title TEXT,
-    issue_details TEXT,
-    issue_category public.issue_category,
-    status public.issue_status,
-    priority public.issue_priority,
-    date_logged TIMESTAMPTZ,
-    date_resolved TIMESTAMPTZ,
-    last_updated TIMESTAMPTZ,
-    tenant_name TEXT,
-    tenant_contact TEXT,
-    property_address TEXT
-)
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-    IF private.is_tenant() THEN
-        RETURN QUERY
-        SELECT issue.id, issue.issue_title, issue.issue_details,
-               issue.issue_category, issue.status, issue.priority,
-               issue.date_logged, issue.date_resolved, issue.last_updated,
-               NULL::TEXT, NULL::TEXT, NULL::TEXT
-        FROM public.issues AS issue
-        WHERE issue.id = p_issue_id
-          AND issue.tenant_id = (SELECT auth.uid());
-    ELSIF private.is_agent() THEN
-        RETURN QUERY
-        SELECT issue.id, issue.issue_title, issue.issue_details,
-               issue.issue_category, issue.status, issue.priority,
-               issue.date_logged, issue.date_resolved, issue.last_updated,
-               tenant.name, tenant.contact, tenant.property_address
-        FROM public.issues AS issue
-        INNER JOIN public."user" AS tenant
-            ON tenant.id = issue.tenant_id
-        WHERE issue.id = p_issue_id
-          AND (issue.agent_id IS NULL OR issue.agent_id = (SELECT auth.uid()));
-    ELSE
-        RAISE EXCEPTION 'Only tenants and agents can view issue details'
-            USING ERRCODE = '42501';
-    END IF;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.create_issue(
-    p_issue_title TEXT,
-    p_issue_details TEXT,
-    p_issue_category public.issue_category
-)
-RETURNS UUID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-    v_issue_id UUID;
-BEGIN
-    IF NOT private.is_tenant() THEN
-        RAISE EXCEPTION 'Only tenants can create issues'
-            USING ERRCODE = '42501';
-    END IF;
-
-    IF NULLIF(BTRIM(p_issue_title), '') IS NULL
-       OR NULLIF(BTRIM(p_issue_details), '') IS NULL
-       OR p_issue_category IS NULL THEN
-        RAISE EXCEPTION 'Issue title, details, and category are required'
-            USING ERRCODE = '22023';
-    END IF;
-
-    INSERT INTO public.issues (
-        tenant_id,
-        issue_title,
-        issue_details,
-        issue_category
-    )
-    VALUES (
-        (SELECT auth.uid()),
-        BTRIM(p_issue_title),
-        BTRIM(p_issue_details),
-        p_issue_category
-    )
-    RETURNING id INTO v_issue_id;
-
-    RETURN v_issue_id;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.start_issue_maintenance(
-    p_issue_id UUID,
-    p_priority public.issue_priority
-)
-RETURNS UUID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-    v_agent_id UUID := auth.uid();
-    v_issue_id UUID;
-BEGIN
-    IF v_agent_id IS NULL OR NOT private.is_agent() THEN
-        RAISE EXCEPTION 'Only agents can start maintenance'
-            USING ERRCODE = '42501';
-    END IF;
-
-    IF p_priority IS NULL THEN
-        RAISE EXCEPTION 'A priority is required'
-            USING ERRCODE = '22023';
-    END IF;
-
-    UPDATE public.issues
-    SET agent_id = v_agent_id,
-        priority = p_priority,
-        status = 'IN_PROGRESS'::public.issue_status
-    WHERE id = p_issue_id
-      AND status = 'OPEN'::public.issue_status
-      AND (agent_id IS NULL OR agent_id = v_agent_id)
-    RETURNING id INTO v_issue_id;
-
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'Issue is no longer open or is assigned to another agent'
-            USING ERRCODE = 'P0002';
-    END IF;
-
-    RETURN v_issue_id;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.resolve_issue(p_issue_id UUID)
-RETURNS UUID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-DECLARE
-    v_issue_id UUID;
-BEGIN
-    IF NOT private.is_agent() THEN
-        RAISE EXCEPTION 'Only agents can resolve issues'
-            USING ERRCODE = '42501';
-    END IF;
-
-    UPDATE public.issues
-    SET status = 'RESOLVED'::public.issue_status
-    WHERE id = p_issue_id
-      AND agent_id = (SELECT auth.uid())
-      AND status = 'IN_PROGRESS'::public.issue_status
-    RETURNING id INTO v_issue_id;
-
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'Issue is not assigned to you or is not in progress'
-            USING ERRCODE = 'P0002';
-    END IF;
-
-    RETURN v_issue_id;
-END;
-$$;
-
 
 /* ============================================================================
    SECTION 7 - ENABLE ROW LEVEL SECURITY (RLS)
@@ -733,41 +490,33 @@ WITH CHECK (
    RLS policies decide which rows a user can access. SQL grants decide which
    operations and columns a role can use. Both layers are required.
 
-   Authenticated clients receive no direct access to user or issue tables.
-   They can call only the role-checked functions granted below.
+   Tenants receive permission to read their allowed user/issues rows and to
+   insert only the three issue-description fields. Agents receive permission
+   to update only the assignment, priority, and status fields.
    ============================================================================ */
 
 GRANT USAGE ON SCHEMA public TO authenticated;
 
 -- Remove broad table permissions from browser-facing roles before granting
--- access only through the role-checked RPC functions.
+-- only the operations required by this application.
 REVOKE ALL ON TABLE public."user" FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.issues FROM PUBLIC, anon, authenticated;
-REVOKE ALL (id, name, email, role, contact, property_address, employee_id, created_at)
-    ON TABLE public."user" FROM PUBLIC, anon, authenticated;
-REVOKE ALL (id, tenant_id, agent_id, issue_title, issue_details, issue_category,
-            date_logged, date_resolved, last_updated, status, priority)
-    ON TABLE public.issues FROM PUBLIC, anon, authenticated;
 
-REVOKE ALL ON FUNCTION public.get_my_profile() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_tenant_issue_dashboard() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_agent_issue_dashboard() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_issue_details(UUID) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.create_issue(TEXT, TEXT, public.issue_category)
-    FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.start_issue_maintenance(UUID, public.issue_priority)
-    FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.resolve_issue(UUID) FROM PUBLIC, anon, authenticated;
+-- Users can read rows allowed by RLS, but cannot modify their role or profile
+-- from the browser through this table.
+GRANT SELECT ON TABLE public."user" TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_tenant_issue_dashboard() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_agent_issue_dashboard() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_issue_details(UUID) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.create_issue(TEXT, TEXT, public.issue_category)
-    TO authenticated;
-GRANT EXECUTE ON FUNCTION public.start_issue_maintenance(UUID, public.issue_priority)
-    TO authenticated;
-GRANT EXECUTE ON FUNCTION public.resolve_issue(UUID) TO authenticated;
+-- Both roles can select issue rows allowed by RLS.
+GRANT SELECT ON TABLE public.issues TO authenticated;
+
+-- Tenants can insert only issue content. Database defaults fill the other fields.
+GRANT INSERT (issue_title, issue_details, issue_category)
+ON TABLE public.issues TO authenticated;
+
+-- Agents can change only these fields. RLS still decides which issue rows
+-- they are allowed to update.
+GRANT UPDATE (agent_id, priority, status)
+ON TABLE public.issues TO authenticated;
 
 
 /* ============================================================================
@@ -834,10 +583,12 @@ LEFT JOIN public."user" AS agent
 COMMENT ON VIEW public.agent_issue_dashboard IS
     'Agent dashboard read model. RLS limits agents to unassigned issues and issues assigned to themselves.';
 
--- Keep the convenience views unavailable to clients; dashboards use the
--- role-checked RPC functions instead.
+-- Do not expose these views to anonymous users. Authenticated access is still
+-- filtered by the underlying RLS policies because security_invoker is enabled.
 REVOKE ALL ON TABLE public.tenant_issue_dashboard FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON TABLE public.agent_issue_dashboard FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.tenant_issue_dashboard TO authenticated;
+GRANT SELECT ON TABLE public.agent_issue_dashboard TO authenticated;
 
 
 /* ============================================================================
@@ -860,13 +611,10 @@ REVOKE ALL ON TABLE public.agent_issue_dashboard FROM PUBLIC, anon, authenticate
    Example API endpoints (use the user's access token, not a service key):
      POST  /auth/v1/signup
      POST  /auth/v1/token?grant_type=password
-     POST  /rest/v1/rpc/get_my_profile
-     POST  /rest/v1/rpc/create_issue
-     POST  /rest/v1/rpc/get_tenant_issue_dashboard
-     POST  /rest/v1/rpc/get_agent_issue_dashboard
-     POST  /rest/v1/rpc/get_issue_details
-     POST  /rest/v1/rpc/start_issue_maintenance
-     POST  /rest/v1/rpc/resolve_issue
+     POST  /rest/v1/issues
+     GET   /rest/v1/tenant_issue_dashboard?select=*
+     GET   /rest/v1/agent_issue_dashboard?select=*
+     PATCH /rest/v1/issues?id=eq.<issue-uuid>
 
    NOTE: Supabase's Data API must have the public schema enabled/exposed for
    these REST endpoints to be available. Keep secret/service_role keys on a
