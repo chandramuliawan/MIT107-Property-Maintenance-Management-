@@ -1,6 +1,6 @@
 # 🏠 MendMate — Property Management Tracker
 
-> **MendMate** Your Property Maintenance Hub.
+> **MendMate** - Your Property Maintenance Hub.
 
 A simple maintenance management platform that helps tenants report property issues and gives property agents a clear way to review, prioritise and resolve them.
 
@@ -11,11 +11,33 @@ The goal is to keep maintenance requests organised, make their progress easy to 
 
 You can access the MendMate prototype directly through the deployed [GitHub Pages] website without downloading or installing the project.
 
-**Live Prototype:** (https://chandramuliawan.github.io/MIT107-Property-Maintenance-Management-/)
+**Live Prototype:** https://chandramuliawan.github.io/MIT107-Property-Maintenance-Management-/
 
 The frontend is hosted using **GitHub Pages**, while **Supabase** provides authentication, database services and access control.
 
 > **Note:** The online prototype is a demonstration of the current application. Some functionality may depend on the availability and configuration of the connected Supabase project.
+
+**Public Testing Notice**
+
+MendMate is currently available as a public demonstration prototype. The application connects to a shared Supabase testing database, which may be modified, reset or cleared during development without prior notice.
+
+Please use test accounts and dummy information only. Do not submit real personal information, confidential tenant details or sensitive property information.
+
+## 🔑 Demo Login Credentials
+
+The following seeded accounts are provided for assignment assessment and demonstration purposes.
+
+| User Role | Email | Password |
+|---|---|---|
+| Tenant | chandra@gmail.com | c12345 |
+| Tenant | manasa@gmail.com | m12345 |
+| Property Agent | jeff@agent.com | j12345 |
+
+**Notes:**
+- These accounts are connected to the shared Supabase testing environment.
+- Each account provides access according to its assigned user role.
+- Please do not change account credentials or account permissions during assessment.
+- These credentials are intended for testing the demonstration prototype only.
 
 ---
 
@@ -41,6 +63,11 @@ git clone https://github.com/chandramuliawan/MIT107-Property-Maintenance-Managem
 Alternatively, download the repository directly from GitHub.
 
 **2. Configure Supabase**
+
+    **Using the existing prototype:** The repository is configured to connect to the shared Supabase testing environment. No separate Supabase project is required to explore the existing application.
+
+    **Setting up an independent version:** If you intend to run your own instance, configure a separate Supabase project and follow the steps below to set up the database and update the frontend credentials.
+
 
 Open `frontend/supabase-config.js` and configure the following values using your own Supabase project credentials:
 
@@ -84,7 +111,7 @@ Once the server is running, visit:
 - **Tenant accounts:** Can be created through the application's sign-in page.
 - **Agent accounts:** Must be created and assigned the `AGENT` role by an administrator, following the instructions in the SQL setup script.
 
-Supabase email-confirmation settings may require newly registered tenants to verify their email address before signing in. This feature is currently disabled for the prototype launch timeline but will be enforced when the application goes live in the future.
+Supabase has email-confirmation settings that may require newly registered tenants to verify their email address before signing in. This email-confirmation is currently disabled in the shared prototype environment to simplify registration and testing. Developers configuring their own Supabase project may enable this feature through their authentication settings.
 
 ---
 
@@ -128,7 +155,7 @@ These settings are intended for demonstration convenience and should be reviewed
 
 Because the frontend communicates directly with Supabase, users can also interact with the database API through external tools such as Postman. Requests are not restricted to those originating from the MendMate interface.
 
-RLS policies and database permissions remain responsible for enforcing access restrictions, regardless of whether requests originate from the frontend or an external API client.
+Access to database records and operations is governed by the configured authentication, Row Level Security (RLS) policies and database permissions. These controls apply regardless of whether requests originate from the MendMate interface or an external API client. The current architecture does not include a dedicated application backend that centralises all request validation and business logic.
 
 **Production Considerations**
 
@@ -296,12 +323,12 @@ This section records the testing carried out before the prototype is presented o
 | Test area | What will be checked | Test date | Result | Notes / fixes |
 |---|---|---|---|---|
 | Login & authentication | Valid and invalid login attempts; correct dashboard displayed for each role. | 26/11/2026 | [PASS] | Three seeded users can log in properly, bounced back when it is not correct credentials. Register also works. Tenant and agent are directed to correct dashboard accordingly |
-| Tenant issue submission | Required fields, successful issue creation, automatic `OPEN` status and date logged. | 27/11/2026 | [PENDING] | Validation worked correctly, issues were successfully created, OPEN status and date logged automatically. Minor observation: Property Address field is read-only but remains unpopulated. |
+| Tenant issue submission | Required fields, successful issue creation, automatic `OPEN` status and date logged. | 27/11/2026 | [PASS] | Validation worked correctly, issues were successfully created, OPEN status and date logged automatically. |
 | Tenant access control | Tenant can view their own requests but cannot access another tenant's requests. | 27/11/2026 | [PASS] | Tenant could only access and view their own maintenance requests. No unauthorised access to other tenant requests was observed.|
 | Agent access control | Agent can view and manage only the requests assigned to them. | 01/12/2026 | [PASS] | Agents only see the issues assigned to them. Note: Agents can take issues from different tenants at different addresses. |
-| Priority & status workflow | Agent can assign priority and move an issue through `OPEN` → `IN_PROGRESS` → `RESOLVED` in the intended order. | 29/11/2026 | [PASS] | Agent are able to move the issue thought the stages provided that the priority is set|
-| Resolution history | `dateResolved` and `lastUpdated` are recorded correctly; resolved issues are read-only. | 26/11/2026 | [PASS] | Fix issue #13, now dates on dateRosolved and dateUpdated are working correctly |
-| Input validation & security | Missing or invalid input is handled; role restrictions work; database input is handled safely. | 30/11/2026 | [PASS] | All input field have error handling. Role restriction works, and database routing handled safely against injection.  |
+| Priority & status workflow | Agent can assign priority and move an issue through `OPEN` → `IN_PROGRESS` → `RESOLVED` in the intended order. | 29/11/2026 | [PASS] | Agents can move issues through the intended workflow once a priority has been assigned.|
+| Resolution history | `dateResolved` and `lastUpdated` are recorded correctly; resolved issues are read-only. | 26/11/2026 | [PASS] | Fix issue #13, now dates on dateResolved and dateUpdated are working correctly |
+| Input validation & security | Missing or invalid input is handled; role restrictions work; database input is handled safely. | 30/11/2026 | [PASS] | Required fields and invalid inputs were tested. Role-based restrictions were also checked. A basic SQL injection-style login attempt was unsuccessful. Further security testing of direct API requests and database operations remains necessary.  |
 | Usability & compatibility | Navigation, readability and layout on the browsers and devices selected for testing. | 26/11/2026 | [PASS] | Check all button and links, all are working properly. Missing field is also handled. |
 
 ### AI-Generated Code Review Log
@@ -310,9 +337,9 @@ AI-assisted code must be manually reviewed by a team member before it is merged 
 
 | Code / component reviewed | Reviewer | Manual review date | Issues found / changes made | Review outcome |
 |---|---|---|---|---|
-| [File, feature or component] | [Name] | [DD/MM/YYYY] | [Record findings and fixes] | [Approved / Further work required] |
-| [File, feature or component] | [Name] | [DD/MM/YYYY] | [Record findings and fixes] | [Approved / Further work required] |
-| [File, feature or component] | [Name] | [DD/MM/YYYY] | [Record findings and fixes] | [Approved / Further work required] |
+| Front-End component | Chandra | 01/12/2026 | Minor pathing to be more consistent accross files. Refactoring codes | [Approved] |
+| Supabase RLS | Chandra | 26/11/2026 | None changed. | [Approved] |
+| Backend Tools, including Postman API test file | Chandra | 02/12/2026 | Postman collection is not an AI generated code, rather than log of the test result using postman. Checked to review test being done. Result as per noticed that revealing public key for the public test purposes allow some post request to go through. | [Approved, with note] |
 
 
 ### OWASP TOP 10
@@ -328,31 +355,42 @@ Not all OWASP categories are equally applicable to this prototype. Testing there
 | OWASP Category | Review date | Review notes/outcome |
 |---|---|---|
 | A01 – Broken Access Control | 26/11/2026 | Verify that users can only access and perform actions permitted by their assigned roles. We have two tenants and one agents. Each tenant cannot see the other's issue and tenant can't access agent's dashboard. |
-| A02 – Security Misconfiguration | 25/11/2026 | We are using Supabase that has Row Level Security (RLS) enabled where each table/row modification is constrained by rules which is enabled by default. The Supabase access also only limited to the three developers. |
+| A02 – Security Misconfiguration | 25/11/2026 | RLS policies have been configured for the relevant database tables to restrict access according to user permissions. The Supabase project dashboard is accessible only to the three developers. However, the Supabase API remains publicly reachable using the frontend publishable key, with access governed by authentication, database permissions and RLS policies. |
 | A05 – Injection | 26/11/2026 | The login page is tested agaisnt common injection of "' OR '1'='1" and it successfully blocked the log in. |
 | A06 – Insecure Design | 25/11/2026 | Similar to A01, the design of the application is modular such that tenant's and agent's flow in different transition. Some of the design, for example date resolution logic, is automated by system where the date are not user based, but system based such that no date tampering possible hence the data integrity is kept.  |
 | A07 – Authentication Failures | 25/11/2026 | Using the three users, we erify that authentication and session management behave as expected. Invalid credentials blocking, log out, and the apps remember past data. |
-| A08 – Software or Data Integrity Failures | 26/11/2026 | Along with good Access Control and good Secure Design, unauthorised users cannot manipulate application data through modified requests hence kept the data integrity. |
+| A08 – Software or Data Integrity Failures | 26/11/2026 | Role-based access restrictions were tested through the application interface. Direct API access remains possible, so database permissions and RLS policies are important to protecting application data independently of the frontend. |
 | A10 – Mishandling of Exceptional Conditions | 26/11/2026 | The application, through help of Supabase default design, handles invalid inputs, unexpected states and failed operations; and able to log and send out error message to the front end as well. |
 
+[**] **Note** : Aside of the direct API access due to supabase key being public for the public test prototype. Full disclaimer on **//Application Structure & Security//** part of readme.
 
 ### Testing Summary
 
 - **Testing period:** 25/11/2026 - 02/12/2026
 - **Final test date:** 02/12/2026
 - **Outstanding issues:** None, pending v2 of the prototype design.
-- **Release / presentation decision:** v1 of the prototype is now released at ....
+- **Release:** v1 - Public Testing Prototype at https://tinyurl.com/hk24tz67
 - **Reviewed by:** Chandra Muliawan, Jefferson Pardo, and Manasa Vidya
 
 ---
 
 ## 🚧 Project Status
 
-**Status:** Prototype in development
+**Status:** Functional Prototype – Public Testing
 
 The initial scope covers user login, role-based dashboards, maintenance issue submission, agent review, status updates and resolved-issue history.
 
 The prototype is limited to three core screens and no more than three database entities. Features such as mobile applications, contractor access, contractor scheduling, real-time notifications, online payments and advanced analytics are outside the current scope.
+
+The current version provides the essential maintenance-request workflow, including user authentication, role-based dashboards, issue submission, agent review, priority assignment, status updates and resolved-issue history.
+
+---
+
+### Prototype Availability
+
+MendMate is developed as an academic prototype for demonstration and assessment purposes. The live application and its connected Supabase testing environment are intended to remain available during the assessment period.
+
+Following the completion of assessment, the development team may discontinue the hosting service or deactivate the shared database environment. As a result, the live prototype, seeded accounts and associated test data may no longer be accessible.
 
 ---
 
@@ -398,9 +436,9 @@ AI tools may be used to support implementation and debugging. Any AI-generated c
 
 ## 👤 About the Creator
 
-**CHANDRA MULIAWAN - DHE26010008**
+**CHANDRA MULIAWAN - DHE26010008** (dhe26010008@danfordhe.vic.edu.au)
 
-served as the Project Manager and Application Testing Lead for this prototype, overseeing project coordination, development progress, and software testing. Interested in developing practical solutions that simplify property maintenance workflows and improve communication between tenants, property agents, and maintenance teams.
+served as the Project Manager and Lead Tester for this prototype, overseeing project coordination, development progress, and software testing. Interested in developing practical solutions that simplify property maintenance workflows and improve communication between tenants, property agents, and maintenance teams.
 
 **JEFFERSON PARDO - DHE260100xx**
 
