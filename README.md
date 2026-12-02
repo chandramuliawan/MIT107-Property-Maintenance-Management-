@@ -9,9 +9,9 @@ The goal is to keep maintenance requests organised, make their progress easy to 
 ---
 ## 🌐 Access the Live Prototype
 
-You can access the MendMate prototype directly through the deployed GitHub Pages website without downloading or installing the project.
+You can access the MendMate prototype directly through the deployed [GitHub Pages] website without downloading or installing the project.
 
-**Live Prototype:** https://chandramuliawan.github.io/MIT107-Property-Maintenance-Management-/login.html
+**Live Prototype:** (https://chandramuliawan.github.io/MIT107-Property-Maintenance-Management-/)
 
 The frontend is hosted using **GitHub Pages**, while **Supabase** provides authentication, database services and access control.
 
@@ -107,6 +107,50 @@ The project uses the following services:
 | Local development | Node.js | Runs the frontend locally through the included development server. |
 
 The Supabase publishable/anon key is used by the frontend to initialise the Supabase client. This key is not a substitute for database security; access restrictions must be enforced through correctly configured authentication and RLS policies. Secret keys, including the `service_role` key, must never be exposed in browser-side code.
+
+Prototype Security & Testing Considerations
+
+MendMate is currently deployed as a public prototype for assignment demonstration, testing and developer exploration. Some security and authentication configurations have been simplified to make the application easier to access and evaluate.
+
+**Public Supabase Configuration**
+
+The application uses a Supabase publishable/anon key in its frontend configuration. Since GitHub Pages hosts static files, this key must be accessible to the browser and can therefore be viewed by anyone inspecting the deployed application or its source code.
+
+This is an expected characteristic of the current architecture. The publishable key is not an administrative credential, and database access must remain protected through authentication, RLS policies and appropriate database permissions.
+
+**Simplified Authentication**
+
+Email confirmation is currently disabled, and MFA is not required for the prototype. Tenant self-registration is enabled to allow users to create test accounts without additional verification steps.
+
+These settings are intended for demonstration convenience and should be reviewed before any production deployment.
+
+**Direct API Access**
+
+Because the frontend communicates directly with Supabase, users can also interact with the database API through external tools such as Postman. Requests are not restricted to those originating from the MendMate interface.
+
+RLS policies and database permissions remain responsible for enforcing access restrictions, regardless of whether requests originate from the frontend or an external API client.
+
+**Production Considerations**
+
+Before the application is used in a real-world environment, further security measures should be considered, including:
+
+- Enforcing email verification and appropriate authentication requirements.
+
+- Introducing MFA where appropriate.
+
+- Reviewing and strengthening RLS policies and database permissions.
+
+- Adding server-side validation for sensitive operations.
+
+- Introducing additional controls for account registration and API abuse.
+
+- Reviewing data protection, privacy and operational requirements.
+
+The current configuration is intended for a limited testing environment and should not be treated as a production-ready security implementation.
+
+The Supabase publishable key is used by the frontend to initialise the Supabase client. Secret keys, including the service_role key, must never be exposed in browser-side code.
+
+---
 
 ### API Documentation & Testing
 
@@ -251,14 +295,14 @@ This section records the testing carried out before the prototype is presented o
 
 | Test area | What will be checked | Test date | Result | Notes / fixes |
 |---|---|---|---|---|
-| Login & authentication | Valid and invalid login attempts; correct dashboard displayed for each role. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
-| Tenant issue submission | Required fields, successful issue creation, automatic `OPEN` status and date logged. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
-| Tenant access control | Tenant can view their own requests but cannot access another tenant's requests. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
-| Agent access control | Agent can view and manage only the requests assigned to them. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
-| Priority & status workflow | Agent can assign priority and move an issue through `OPEN` → `IN_PROGRESS` → `RESOLVED` in the intended order. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
-| Resolution history | `dateResolved` and `lastUpdated` are recorded correctly; resolved issues are read-only. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
-| Input validation & security | Missing or invalid input is handled; role restrictions work; database input is handled safely. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
-| Usability & compatibility | Navigation, readability and layout on the browsers and devices selected for testing. | [DD/MM/YYYY] | [Pending / Pass / Fail] | [Add notes] |
+| Login & authentication | Valid and invalid login attempts; correct dashboard displayed for each role. | 26/11/2026 | [PASS] | Three seeded users can log in properly, bounced back when it is not correct credentials. Register also works. Tenant and agent are directed to correct dashboard accordingly |
+| Tenant issue submission | Required fields, successful issue creation, automatic `OPEN` status and date logged. | 27/11/2026 | [PENDING] | Validation worked correctly, issues were successfully created, OPEN status and date logged automatically. Minor observation: Property Address field is read-only but remains unpopulated. |
+| Tenant access control | Tenant can view their own requests but cannot access another tenant's requests. | 27/11/2026 | [PASS] | Tenant could only access and view their own maintenance requests. No unauthorised access to other tenant requests was observed.|
+| Agent access control | Agent can view and manage only the requests assigned to them. | 01/12/2026 | [PASS] | Agents only see the issues assigned to them. Note: Agents can take issues from different tenants at different addresses. |
+| Priority & status workflow | Agent can assign priority and move an issue through `OPEN` → `IN_PROGRESS` → `RESOLVED` in the intended order. | 29/11/2026 | [PASS] | Agent are able to move the issue thought the stages provided that the priority is set|
+| Resolution history | `dateResolved` and `lastUpdated` are recorded correctly; resolved issues are read-only. | 26/11/2026 | [PASS] | Fix issue #13, now dates on dateRosolved and dateUpdated are working correctly |
+| Input validation & security | Missing or invalid input is handled; role restrictions work; database input is handled safely. | 30/11/2026 | [PASS] | All input field have error handling. Role restriction works, and database routing handled safely against injection.  |
+| Usability & compatibility | Navigation, readability and layout on the browsers and devices selected for testing. | 26/11/2026 | [PASS] | Check all button and links, all are working properly. Missing field is also handled. |
 
 ### AI-Generated Code Review Log
 
@@ -270,13 +314,35 @@ AI-assisted code must be manually reviewed by a team member before it is merged 
 | [File, feature or component] | [Name] | [DD/MM/YYYY] | [Record findings and fixes] | [Approved / Further work required] |
 | [File, feature or component] | [Name] | [DD/MM/YYYY] | [Record findings and fixes] | [Approved / Further work required] |
 
+
+### OWASP TOP 10
+
+The following assessment uses the OWASP Top 10:2025 as its reference framework, prioritising vulnerabilities relevant to the application's architecture and functionality. The application uses:
+Frontend: HTML, CSS and JavaScript
+Authentication: Supabase Authentication
+Database: Supabase PostgreSQL
+Hosting: GitHub Pages
+
+Not all OWASP categories are equally applicable to this prototype. Testing therefore focuses on relevant security risks categories rather than attempting to assess every category exhaustively.
+
+| OWASP Category | Review date | Review notes/outcome |
+|---|---|---|
+| A01 – Broken Access Control | 26/11/2026 | Verify that users can only access and perform actions permitted by their assigned roles. We have two tenants and one agents. Each tenant cannot see the other's issue and tenant can't access agent's dashboard. |
+| A02 – Security Misconfiguration | 25/11/2026 | We are using Supabase that has Row Level Security (RLS) enabled where each table/row modification is constrained by rules which is enabled by default. The Supabase access also only limited to the three developers. |
+| A05 – Injection | 26/11/2026 | The login page is tested agaisnt common injection of "' OR '1'='1" and it successfully blocked the log in. |
+| A06 – Insecure Design | 25/11/2026 | Similar to A01, the design of the application is modular such that tenant's and agent's flow in different transition. Some of the design, for example date resolution logic, is automated by system where the date are not user based, but system based such that no date tampering possible hence the data integrity is kept.  |
+| A07 – Authentication Failures | 25/11/2026 | Using the three users, we erify that authentication and session management behave as expected. Invalid credentials blocking, log out, and the apps remember past data. |
+| A08 – Software or Data Integrity Failures | 26/11/2026 | Along with good Access Control and good Secure Design, unauthorised users cannot manipulate application data through modified requests hence kept the data integrity. |
+| A10 – Mishandling of Exceptional Conditions | 26/11/2026 | The application, through help of Supabase default design, handles invalid inputs, unexpected states and failed operations; and able to log and send out error message to the front end as well. |
+
+
 ### Testing Summary
 
-- **Testing period:** [Start date – end date]
-- **Final test date:** [DD/MM/YYYY]
-- **Outstanding issues:** [List unresolved issues, or write “None” after checking]
-- **Release / presentation decision:** [Ready / Not ready / Ready with known limitations]
-- **Reviewed by:** [Name(s)]
+- **Testing period:** 25/11/2026 - 02/12/2026
+- **Final test date:** 02/12/2026
+- **Outstanding issues:** None, pending v2 of the prototype design.
+- **Release / presentation decision:** v1 of the prototype is now released at ....
+- **Reviewed by:** Chandra Muliawan, Jefferson Pardo, and Manasa Vidya
 
 ---
 
@@ -332,7 +398,15 @@ AI tools may be used to support implementation and debugging. Any AI-generated c
 
 ## 👤 About the Creator
 
-**[Creator Name]**
+**CHANDRA MULIAWAN - DHE26010008**
+
+served as the Project Manager and Application Testing Lead for this prototype, overseeing project coordination, development progress, and software testing. Interested in developing practical solutions that simplify property maintenance workflows and improve communication between tenants, property agents, and maintenance teams.
+
+**JEFFERSON PARDO - DHE260100xx**
+
+[Add a short 2–3 sentence bio. You may include relevant study or professional background, technical interests, and your role in designing or developing this prototype.]
+
+**MANASA VIDYA - DHE260100xx**
 
 [Add a short 2–3 sentence bio. You may include relevant study or professional background, technical interests, and your role in designing or developing this prototype.]
 
@@ -346,7 +420,10 @@ The diagrams below describe the planned structure and behaviour of the current p
 
 Shows the main classes, their attributes, relationships and issue-related enumerations.
 
-![Property Management Tracker – Class Diagram](docs/uml/property-management-class-diagram.png)
+![Property Management Tracker – Class Diagram - 1](images/property_management_class_diagram_p1.png)
+
+![Property Management Tracker – Class Diagram - 2](images/property_management_class_diagram_p2.png)
+
 
 ### Sequence Diagrams
 
@@ -354,14 +431,14 @@ Illustrate the main interactions between users, the portal, the backend and the 
 
 #### 1. Log a Maintenance Issue
 
-![Log Maintenance Issue Sequence Diagram](docs/uml/sequence-log-maintenance-issue.png)
+![Property Management Tracker – Sequence Diagram - 1](images/property_management_sequence_diagrams_p1.png)
 
 #### 2. View Ticket Status
 
-![View Ticket Status Sequence Diagram](docs/uml/sequence-view-ticket-status.png)
+![Property Management Tracker – Sequence Diagram - 2](images/property_management_sequence_diagrams_p2.png)
 
 #### 3. Review and Update an Issue
 
-![Review and Update Issue Sequence Diagram](docs/uml/sequence-review-update-issue.png)
+![Property Management Tracker – Sequence Diagram - 3](images/property_management_sequence_diagrams_p3.png)
 
 ---

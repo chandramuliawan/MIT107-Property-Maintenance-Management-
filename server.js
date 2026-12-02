@@ -9,7 +9,13 @@ const routes = new Map([
     ["/login", "login.html"],
     ["/tenant/dashboard", "tenant-dashboard.html"],
     ["/agent/dashboard", "agent-dashboard.html"],
-    ["/tenant/issues/new", "new-issue.html"]
+    ["/tenant/issues/new", "new-issue.html"],
+    ["/index.html", "index.html"],
+    ["/login.html", "login.html"],
+    ["/tenant-dashboard.html", "tenant-dashboard.html"],
+    ["/agent-dashboard.html", "agent-dashboard.html"],
+    ["/new-issue.html", "new-issue.html"],
+    ["/issue-details.html", "issue-details.html"]
 ]);
 
 const contentTypes = new Map([
@@ -63,6 +69,28 @@ const server = http.createServer((request, response) => {
     }
     if (/^\/issues\/[^/]+$/.test(pathname)) {
         sendFile(response, path.join(frontend, "issue-details.html"));
+        return;
+    }
+
+    const filename = path.posix.basename(pathname);
+    if (/^\/(?:.*\/)?images\/[^/]+$/.test(pathname)) {
+        const imagePath = path.resolve(frontend, pathname.slice(pathname.indexOf("/images/") + 1));
+        if (path.relative(frontend, imagePath).startsWith("..") === false) {
+            sendFile(response, imagePath);
+            return;
+        }
+    }
+
+    if (/\.(?:css|js)$/.test(filename)) {
+        const assetPath = path.resolve(frontend, filename);
+        fs.stat(assetPath, (error, stats) => {
+            if (!error && stats.isFile()) {
+                sendFile(response, assetPath);
+                return;
+            }
+            response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+            response.end("Not found");
+        });
         return;
     }
 
