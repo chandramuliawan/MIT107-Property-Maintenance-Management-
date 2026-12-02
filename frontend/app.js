@@ -76,17 +76,13 @@ function dashboardPath(role) {
         : "./tenant-dashboard.html";
 }
 
-async function getProfile(userId) {
-    const { data, error } = await supabase
-        .from("user")
-        .select("id, name, role, property_address")
-        .eq("id", userId)
-        .single();
+async function getProfile() {
+    const { data, error } = await supabase.rpc("get_my_profile").single();
     return { profile: data, error };
 }
 
-async function routeSignedInUser(user) {
-    const { profile, error } = await getProfile(user.id);
+async function routeSignedInUser() {
+    const { profile, error } = await getProfile();
     if (error) {
         showMessage(document.getElementById("loginMessage"), `Unable to load your account: ${error.message}`);
         return;
@@ -112,7 +108,7 @@ async function initializeLogin() {
         return;
     }
     if (session) {
-        await routeSignedInUser(session.user);
+        await routeSignedInUser();
         return;
     }
 
@@ -134,8 +130,6 @@ async function initializeLogin() {
 
         const email = document.getElementById("email").value.trim();
         const password = document.getElementById("password").value;
-        let user;
-
         if (isSignup) {
             const { data, error: signupError } = await supabase.auth.signUp({
                 email,
@@ -153,7 +147,6 @@ async function initializeLogin() {
                 submitButton.disabled = false;
                 return;
             }
-            user = data.user;
             if (!data.session) {
                 showMessage(loginMessage, "Account created. Check your email to confirm your account, then log in.", "success");
                 submitButton.disabled = false;
@@ -166,10 +159,9 @@ async function initializeLogin() {
                 submitButton.disabled = false;
                 return;
             }
-            user = data.user;
         }
 
-        await routeSignedInUser(user);
+        await routeSignedInUser();
         submitButton.disabled = false;
     });
 }
@@ -185,7 +177,7 @@ async function requireUser(expectedRole) {
         return null;
     }
 
-    const { profile, error: profileError } = await getProfile(session.user.id);
+    const { profile, error: profileError } = await getProfile();
     if (profileError) {
         showMessage(document.getElementById("pageMessage"), `Unable to load your account: ${profileError.message}`);
         return null;
@@ -224,10 +216,7 @@ async function requireUser(expectedRole) {
 async function initializeTenantDashboard(userProfile) {
     setText("propertyAddress", userProfile.profile.property_address);
     const tableBody = document.getElementById("issueRows");
-    const { data: issues, error } = await supabase
-        .from("tenant_issue_dashboard")
-        .select("id, issue_title, issue_category, status, priority, date_logged, date_resolved")
-        .order("date_logged", { ascending: false });
+    const { data: issues, error } = await supabase.rpc("get_tenant_issue_dashboard");
 
     if (error) {
         showMessage(document.getElementById("pageMessage"), `Unable to load maintenance requests: ${error.message}`);
@@ -253,10 +242,7 @@ async function initializeTenantDashboard(userProfile) {
 async function initializeAgentDashboard() {
     const tableBody = document.getElementById("issueRows");
     const searchBox = document.getElementById("searchBox");
-    const { data: issues, error } = await supabase
-        .from("agent_issue_dashboard")
-        .select("id, tenant_name, property_address, issue_title, issue_category, status, priority, date_logged")
-        .order("date_logged", { ascending: false });
+    const { data: issues, error } = await supabase.rpc("get_agent_issue_dashboard");
 
     if (error) {
         showMessage(document.getElementById("pageMessage"), `Unable to load assigned maintenance requests: ${error.message}`);
@@ -294,7 +280,7 @@ async function initializeAgentDashboard() {
 }
 
 async function initializeNewIssue(userProfile) {
-    document.getElementById("propertyAddress").value = userProfile.profile.property_address || "";
+    setText("propertyAddress", userProfile.profile.property_address);
     const form = document.getElementById("issueForm");
     const submitButton = document.getElementById("submitIssueBtn");
     form.addEventListener("submit", async (event) => {
@@ -307,18 +293,18 @@ async function initializeNewIssue(userProfile) {
             issue_details: document.getElementById("issueDetails").value.trim(),
             issue_category: document.getElementById("category").value
         };
-        const { data, error } = await supabase
-            .from("issues")
-            .insert(issue)
-            .select("id")
-            .single();
+        const { data: issueId, error } = await supabase.rpc("create_issue", {
+            p_issue_title: issue.issue_title,
+            p_issue_details: issue.issue_details,
+            p_issue_category: issue.issue_category
+        });
 
         if (error) {
             showMessage(document.getElementById("issueMessage"), `Unable to submit your request: ${error.message}`);
             submitButton.disabled = false;
             return;
         }
-        window.location.replace(`./issue-details.html?id=${encodeURIComponent(data.id)}`);
+        window.location.replace(`./issue-details.html?id=${encodeURIComponent(issueId)}`);
     });
 }
 
@@ -364,24 +350,22 @@ function renderIssue(issue, role, profile) {
 }
 
 async function initializeIssueDetails(userProfile) {
-    const pathIssueId = window.location.pathname.match(/^\/issues\/([^/]+)\/?$/)?.[1];
-    const issueId = new URLSearchParams(window.location.search).get("id") || pathIssueId;
+    const issueId = new URLSearchParams(window.location.search).get("id");
     if (!issueId) {
         showMessage(document.getElementById("pageMessage"), "No maintenance request was selected.");
         return;
     }
 
     const isAgent = userProfile.profile.role === "AGENT";
-    const { data: issue, error } = await supabase
-        .from(isAgent ? "agent_issue_dashboard" : "issues")
-        .select("*")
-        .eq("id", issueId)
-        .maybeSingle();
+    const { data: issues, error } = await supabase.rpc("get_issue_details", {
+        p_issue_id: issueId
+    });
 
     if (error) {
         showMessage(document.getElementById("pageMessage"), `Unable to load this maintenance request: ${error.message}`);
         return;
     }
+    const issue = issues && issues.length ? issues[0] : null;
     if (!issue) {
         showMessage(document.getElementById("pageMessage"), "This request was not found or you do not have permission to view it.");
         return;
@@ -400,12 +384,10 @@ async function initializeIssueDetails(userProfile) {
             return;
         }
         startButton.disabled = true;
-        const { error: updateError } = await supabase
-            .from("issues")
-            .update({ agent_id: userProfile.user.id, priority, status: "IN_PROGRESS" })
-            .eq("id", issueId)
-            .select("id")
-            .single();
+        const { error: updateError } = await supabase.rpc("start_issue_maintenance", {
+            p_issue_id: issueId,
+            p_priority: priority
+        });
         if (updateError) {
             showMessage(message, `Unable to start maintenance: ${updateError.message}`);
             startButton.disabled = false;
@@ -416,12 +398,9 @@ async function initializeIssueDetails(userProfile) {
 
     resolveButton.addEventListener("click", async () => {
         resolveButton.disabled = true;
-        const { error: updateError } = await supabase
-            .from("issues")
-            .update({ status: "RESOLVED" })
-            .eq("id", issueId)
-            .select("id")
-            .single();
+        const { error: updateError } = await supabase.rpc("resolve_issue", {
+            p_issue_id: issueId
+        });
         if (updateError) {
             showMessage(message, `Unable to resolve this request: ${updateError.message}`);
             resolveButton.disabled = false;
