@@ -440,13 +440,13 @@ AI tools may be used to support implementation and debugging. Any AI-generated c
 
 served as the Project Manager and Lead Tester for this prototype, overseeing project coordination, development progress, and software testing. Interested in developing practical solutions that simplify property maintenance workflows and improve communication between tenants, property agents, and maintenance teams.
 
-**JEFFERSON PARDO - DHE26010135**
-
-Technical Leader and Backend Developer with approximately three years of experience in software development. Passionate about adopting new technologies to enhance user experience and deliver more comprehensive and effective software solutions.
-
-**MANASA VIDYA - DHE26010056**
+**MANASA VIDYA - DHE26010056** (dhe26010056@danfordhe.vic.edu.au)
 
 Served as the Co-Founder and Frontend Developer for MendMate, responsible for frontend design, user interface development, navigation, validation, and tenant-side testing. Passionate about creating intuitive digital solutions that improve usability, accessibility, and user experience.
+
+**JEFFERSON PARDO - DHE26010135** (dhe26010135@danfordhe.vic.edu.au)
+
+Technical Leader and Backend Developer with approximately three years of experience in software development. Passionate about adopting new technologies to enhance user experience and deliver more comprehensive and effective software solutions.
 
 ---
 
