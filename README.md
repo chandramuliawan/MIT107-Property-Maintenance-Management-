@@ -362,7 +362,7 @@ Not all OWASP categories are equally applicable to this prototype. Testing there
 | A08 – Software or Data Integrity Failures | 26/11/2026 | Role-based access restrictions were tested through the application interface. Direct API access remains possible, so database permissions and RLS policies are important to protecting application data independently of the frontend. |
 | A10 – Mishandling of Exceptional Conditions | 26/11/2026 | The application, through help of Supabase default design, handles invalid inputs, unexpected states and failed operations; and able to log and send out error message to the front end as well. |
 
-[**] **Note** : Aside of the direct API access due to supabase key being public for the public test prototype. Full disclaimer on **//Application Structure & Security//** part of readme.
+[**] **Note** : Aside of the direct API access due to supabase key being public for the public test prototype. Full disclaimer on **_Application Structure & Security_** part of readme.
 
 ### Testing Summary
 
